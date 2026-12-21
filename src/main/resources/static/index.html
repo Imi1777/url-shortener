@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShortLink</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background: white;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 8px 30px #00000015;
+            width: 440px;
+            max-width: 80%;
+        }
+
+        h1 {
+            color: #1e293b;
+        }
+
+        input, button {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 12px;
+            margin-top: 12px;
+            border-radius: 8px;
+        }
+
+        input {
+            border: 1px solid #cbd5e1;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        a {
+            color: #2563eb;
+            overflow-wrap: anywhere;
+        }
+
+        #result {
+            margin-top: 24px;
+            padding: 16px;
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+
+        #status {
+            color: #dc2626;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>ShortLink</h1>
+    <p>Shorten your URLs and track their clicks.</p>
+
+    <form id="urlForm">
+        <input type="url" id="originalUrl"
+               placeholder="Enter your long URL" required>
+
+        <button type="submit">Shorten URL</button>
+    </form>
+
+    <p id="status"></p>
+
+    <div id="result" hidden>
+        <h3>Your shortened URL</h3>
+        <a id="shortUrl" target="_blank" rel="noopener"></a>
+
+        <h3>Total clicks: <span id="clickCount">0</span></h3>
+        <button id="refreshButton">Refresh Analytics</button>
+    </div>
+</div>
+
+<script>
+    let shortCode = "";
+
+    async function refreshAnalytics() {
+        const response = await fetch(
+            "/analytics/" + shortCode,
+            { cache: "no-store" }
+        );
+
+        if (response.ok) {
+            document.getElementById("clickCount").textContent =
+                await response.text();
+        } else {
+            throw new Error("Unable to load analytics.");
+        }
+    }
+
+    document.getElementById("urlForm").addEventListener(
+        "submit", async function(event) {
+
+            event.preventDefault();
+
+            const originalUrl =
+                document.getElementById("originalUrl").value;
+
+            const status = document.getElementById("status");
+            const result = document.getElementById("result");
+
+            status.textContent = "";
+            result.hidden = true;
+
+            try {
+                const response = await fetch("/shorten", {
+                    method: "POST",
+                    body: new URLSearchParams({ originalUrl })
+                });
+
+                if (!response.ok) {
+                    throw new Error(await response.text());
+                }
+
+                shortCode = await response.text();
+
+                const link = window.location.origin + "/" + shortCode;
+
+                document.getElementById("shortUrl").href = link;
+                document.getElementById("shortUrl").textContent = link;
+
+                result.hidden = false;
+                await refreshAnalytics();
+
+            } catch (error) {
+                status.textContent = error.message;
+            }
+        }
+    );
+
+    document.getElementById("refreshButton").addEventListener(
+        "click", async function() {
+            try {
+                await refreshAnalytics();
+            } catch (error) {
+                document.getElementById("status").textContent =
+                    error.message;
+            }
+        }
+    );
+</script>
+
+</body>
+</html>
